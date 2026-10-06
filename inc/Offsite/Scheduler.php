@@ -36,7 +36,8 @@ final class Scheduler
     {
         $schedules[self::MINUTE_SCHEDULE] = [
             'interval' => MINUTE_IN_SECONDS,
-            'display' => __('Jede Minute (RH Backup)', 'rh-backup'),
+            /* translators: %s: Name des Moduls */
+            'display' => sprintf(__('Jede Minute (%s)', 'rh-backup'), (function_exists('rhbp_brand') ? rhbp_brand('name', 'RH') : 'RH') . ' Backup'),
         ];
 
         foreach (Settings::intervals() as $key => $definition) {

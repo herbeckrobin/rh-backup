@@ -112,7 +112,11 @@ final class CronHealth
         $url = PingEndpoint::url();
 
         echo '<div class="notice notice-warning"><p><strong>'
-            . esc_html__('RH Backup: die automatische Sicherung läuft möglicherweise nicht.', 'rh-backup')
+            . esc_html(sprintf(
+                /* translators: %s: Name des Moduls */
+                __('%s: die automatische Sicherung läuft möglicherweise nicht.', 'rh-backup'),
+                (function_exists('rhbp_brand') ? rhbp_brand('name', 'RH') : 'RH') . ' Backup'
+            ))
             . '</strong></p><ul style="list-style:disc;padding-left:20px;margin:0 0 8px">';
 
         foreach (self::problems() as $problem) {
