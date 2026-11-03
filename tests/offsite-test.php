@@ -1090,6 +1090,52 @@ check(
 check('Und das Zahnrad bleibt', str_contains($markupVerbunden, 'data-rhbp-modal-open="' . MODAL_STORE_ID . '"'));
 check('Das verbundene Konto steht im Fenster', str_contains($markupVerbunden, 'kunde@gmail.com'));
 
+// --- Zeitplan täglich ---------------------------------------------------------
+
+section('Zeitplan täglich');
+
+$GLOBALS['__options'] = ['admin_email' => 'chef@kunde-beispiel.de'];
+$GLOBALS['__cron'] = [];
+
+$intervals = Settings::intervals();
+check('Täglich steht an erster Stelle', array_key_first($intervals) === 'daily');
+check('Täglich dauert einen Tag', $intervals['daily']['interval'] === DAY_IN_SECONDS);
+check('Täglich heisst Täglich', $intervals['daily']['label'] === 'Täglich');
+check('Standard bleibt monatlich', Settings::DEFAULT_INTERVAL === 'rhbackup_monthly');
+
+rhbp_update_setting('offsite', 'interval', 'daily');
+check('Täglich wird als Zeitplan angenommen', Settings::interval() === 'daily');
+check('Die Länge des Zeitplans ist ein Tag', Scheduler::intervalSeconds() === DAY_IN_SECONDS);
+
+// WordPress kennt "daily" selbst: der Zeitplan darf den Eintrag des Cores nicht überschreiben.
+$scheduler = (new \ReflectionClass(Scheduler::class))->newInstanceWithoutConstructor();
+$core = ['daily' => ['interval' => DAY_IN_SECONDS, 'display' => 'Once Daily']];
+$registered = $scheduler->registerSchedules($core);
+check('Der Eintrag des Cores für daily bleibt unverändert', $registered['daily']['display'] === 'Once Daily');
+check('Die übrigen Intervalle kommen dazu', isset($registered['rhbackup_monthly'], $registered['rhbackup_quarterly']));
+
+// Wechsel des Intervalls plant neu ein (lokaler Modus braucht kein Google).
+$GLOBALS['__cron'] = [];
+rhbp_update_setting('offsite', 'interval', 'rhbackup_monthly');
+$scheduler->ensureScheduled();
+check('Zuerst läuft der Termin monatlich', wp_get_schedule(Scheduler::RUN_HOOK) === 'rhbackup_monthly');
+rhbp_update_setting('offsite', 'interval', 'daily');
+$scheduler->ensureScheduled();
+check('Der Wechsel auf täglich plant neu ein', wp_get_schedule(Scheduler::RUN_HOOK) === 'daily');
+$einmal = wp_next_scheduled(Scheduler::RUN_HOOK);
+$scheduler->ensureScheduled();
+check('Ein zweiter Durchlauf lässt den Termin stehen', wp_next_scheduled(Scheduler::RUN_HOOK) === $einmal);
+
+// Der überfällige tägliche Termin wird beansprucht und bleibt täglich.
+$GLOBALS['__cron'] = [];
+wp_schedule_event(time() - 3600, 'daily', Scheduler::RUN_HOOK);
+check('Ein überfälliger täglicher Termin wird beansprucht', Scheduler::claimDueRun() === true);
+check('Der Folgetermin bleibt täglich', wp_get_schedule(Scheduler::RUN_HOOK) === 'daily');
+check('Und beansprucht ihn kein zweites Mal', Scheduler::claimDueRun() === false);
+
+// Die Rotation hängt an der Anzahl der Kopien, nicht am Zeitplan.
+check('Die Kopien-Grenze gilt unabhängig vom Zeitplan', Settings::keepCopies() >= 1);
+
 // --- Ergebnis ----------------------------------------------------------------
 echo "\n";
 if ($failures === 0) {

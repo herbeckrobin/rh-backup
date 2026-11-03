@@ -58,6 +58,10 @@ final class Settings
     public static function intervals(): array
     {
         return [
+            'daily' => [
+                'label' => __('Täglich', 'rh-backup'),
+                'interval' => DAY_IN_SECONDS,
+            ],
             'weekly' => [
                 'label' => __('Wöchentlich', 'rh-backup'),
                 'interval' => WEEK_IN_SECONDS,
